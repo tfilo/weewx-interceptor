@@ -269,6 +269,7 @@ except ImportError:
 import binascii
 import calendar
 import fnmatch
+import io
 import re
 import string
 import sys
@@ -314,7 +315,7 @@ import weewx.drivers
 import weeutil.weeutil
 
 DRIVER_NAME = "Interceptor"
-DRIVER_VERSION = "1.0.2"
+DRIVER_VERSION = "1.0.3"
 
 DEFAULT_ADDR = ""
 DEFAULT_PORT = 80
@@ -638,10 +639,21 @@ class Consumer(object):
         def reply(self):
             # standard reply is HTTP code of 200 and the response string
             response = _to_bytes(self.get_response())
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(response)))
-            self.end_headers()
-            self.wfile.write(response)
+            # send headers and body in a single write, since some stations
+            # close the connection as soon as they receive the headers
+            sock_file = self.wfile
+            self.wfile = io.BytesIO()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(response)))
+                self.end_headers()
+                payload = self.wfile.getvalue() + response
+            finally:
+                self.wfile = sock_file
+            try:
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError) as e:
+                logdbg("client closed connection before reply: %s" % e)
 
         def do_POST(self):
             # get the payload from an HTTP POST

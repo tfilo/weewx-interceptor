@@ -1,3 +1,6 @@
+1.0.3 27dec2026
+* fixed broken pipe issue that occured from time to time
+
 1.0.2 15sep2026
 * added unrecognized soil temperature sensors tf_ch1...4 for Ecowitt client by @tfilo
 
